@@ -72,8 +72,8 @@ Download `index.html` and open it in any web browser. Nothing else needed.
 
 ## Tests
 
-`node --test` checks the engine logic in `index.html` against fixtures generated from the v3.9.10
-workbooks and documents (`python3 scripts/generate-fixtures.py <sources folder>`): all 15,625 AGPI
+`node --test` checks the engine logic in `index.html` against fixtures generated from the suite
+version 1.0 draft workbooks and documents (`python3 scripts/generate-fixtures.py <sources folder>`): all 15,625 AGPI
 score combinations with and without a §4.4.6 trigger (AIG-ASS-01 trigger floor), a 3,000-case
 risk grid covering all seven triggers, the agency tier-assignment table over all 7,776 profiles,
 and the AIG-AGT-02 calibration examples. `test/fixtures/libreoffice-checked.json` holds sample cases

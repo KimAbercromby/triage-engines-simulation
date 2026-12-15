@@ -264,7 +264,7 @@
     <!-- ===== PRIORITY ===== -->
     <section class="panel priority" id="priorityPanel">
       <h2>Engine 1 — Priority</h2>
-      <div class="title">Adaptive Governance Priority Index</div>
+      <div class="title">AI Governance Priority Index</div>
       <p class="method">AGPI = Σ ( (score − 1) / 4 ) × weight&nbsp;&nbsp;→&nbsp;&nbsp;0–100</p>
 
       <div id="agpiRows"></div>
@@ -589,17 +589,23 @@ var TriageEngines = (function(){
             agencyMinimum: minRank ? tierByRank(minRank) : "None",
             raisedByAgency: minRank>riskRank};
   }
-  // Playbook §3.9.5 safeguard: P1 below High, or P2 below Medium -> Working Group records the reason.
+  // Playbook §3.9.5 safeguard: P1 below High, or P2 below Medium -> Working Group records the reason
+  // and may raise, never lower, the tier.
   function priorityTierGap(priorityN, governingTier){
     var r=rankOf(governingTier);
     return (priorityN===1 && r<=2) || (priorityN===2 && r<=1);
+  }
+  // Playbook §3.9.5 reverse safeguard: governing tier High or Critical but Priority 3 or lower ->
+  // Working Group records the reason and may raise, never lower, the priority.
+  function tierPriorityGap(priorityN, governingTier){
+    return priorityN>=3 && rankOf(governingTier)>=3;
   }
 
   return {TIERS:TIERS, AGPI_DIMS:AGPI_DIMS, agpiScore:agpiScore, agpiBand:agpiBand, priority:priority,
           IMPACTS:IMPACTS, inherentTier:inherentTier, residualTier:residualTier, risk:risk,
           AGENCY_DIMS:AGENCY_DIMS, TABLE_A:TABLE_A, FLAGS:FLAGS, AGENCY_TIERS:AGENCY_TIERS, agency:agency,
           agencyMinimum:agencyMinimum, AGENTIC_REQUIREMENT:AGENTIC_REQUIREMENT, governing:governing,
-          priorityTierGap:priorityTierGap, rankOf:rankOf};
+          priorityTierGap:priorityTierGap, tierPriorityGap:tierPriorityGap, rankOf:rankOf};
 })();
 if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines; }
 </script>
@@ -650,7 +656,27 @@ if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines;
   }
   // Shared with Engine 3 so it can show the governing tier.
   var listeners=[];
+  // Divergence note: priority (urgency) vs governing tier (route), Playbook §3.9.5 safeguards.
+  // Called by Engine 3, which holds the governing tier (risk tier and agency minimum).
+  function updateDiverge(pr, govTier){
+    var dv=document.getElementById("diverge"), msg="";
+    if(E.priorityTierGap(pr.n, govTier)){
+      msg="<b>Priority "+pr.n+"</b>, but the governing tier is <b>"+govTier+"</b>. Priority sets how soon governance looks, "+
+          "not the route, so the route follows the "+govTier+" tier. Because this sits below the guide (Priority 1 → High or Critical; "+
+          "Priority 2 → Medium or High), the AI Governance Working Group records the reason in AIG-ASS-02 Step 6 and may raise, never lower, the tier.";
+    } else if(E.tierPriorityGap(pr.n, govTier)){
+      var held = pr.reasons.indexOf("trigger")>=0
+        ? " It is held at Priority 4 only by the \u00a74.4.6 trigger floor."
+        : (pr.n>=4 ? " A quietly dangerous system." : "");
+      msg="This system scores <b>Priority "+pr.n+"</b> yet its governing tier is <b>"+govTier+"</b>."+held+
+          " Its route still follows the "+govTier+" tier. Because the tier is High or Critical while the priority is Priority 3 or lower, "+
+          "the AI Governance Working Group records the reason in AIG-ASS-02 Step 6 and may raise, never lower, the priority (Playbook \u00a73.9.5).";
+    }
+    if(msg){ document.getElementById("divergeText").innerHTML=msg; dv.classList.add("show"); }
+    else{ dv.classList.remove("show"); }
+  }
   window.TriageEnginesUI = {
+    updateDiverge:updateDiverge,
     current:function(){ return {risk:E.risk(riskInput()), noPerActionReview:state.t3, anyTrigger:anyTrigger(),
                                 priority:E.priority(state, anyTrigger())}; },
     onChange:function(fn){ listeners.push(fn); }
@@ -808,22 +834,6 @@ if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines;
     // escalation banner
     document.getElementById("banner").classList.toggle("show",anyTrigger());
 
-    // divergence note: priority (urgency) vs risk tier (route)
-    var dv=document.getElementById("diverge");
-    var msg="";
-    var effRank=E.rankOf(effName);
-    if(!anyTrigger()){
-      if(pr.n>=4 && effRank>=3){
-        msg="This system scores <b>low on priority</b> (Priority "+pr.n+") yet lands "+
-            "<b>"+effName+" on risk</b>. A quietly dangerous system: its route still follows the "+effName+" tier.";
-      } else if(E.priorityTierGap(pr.n, effName)){
-        msg="<b>Priority "+pr.n+"</b>, but the risk tier is <b>"+effName+"</b>. Priority sets how soon governance looks, "+
-            "not the route, so the route follows the "+effName+" tier. Because this sits below the guide (Priority 1 → High or Critical; "+
-            "Priority 2 → Medium or High), the AI Governance Working Group records the reason in AIG-ASS-02 Step 6 and may raise, never lower, the tier.";
-      }
-    }
-    if(msg){ document.getElementById("divergeText").innerHTML=msg; dv.classList.add("show"); }
-    else{ dv.classList.remove("show"); }
     listeners.forEach(function(fn){ fn(); });
   }
 
@@ -896,7 +906,7 @@ if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines;
 
   <!-- ===== 2 ===== -->
   <h2 id="agpi"><span class="n">02</span>The Priority engine — the AGPI</h2>
-  <p>The Adaptive Governance Priority Index (AGPI) is a <strong>weighted linear value model</strong>, the
+  <p>The AI Governance Priority Index (AGPI) is a <strong>weighted linear value model</strong>, the
     same family of technique used in multi-attribute value theory (Keeney &amp; Raiffa, 1976;
     Belton &amp; Stewart, 2002). Six dimensions are each scored on an
     anchored 1&ndash;5 scale, rescaled to a common 0&ndash;1 range, weighted by importance, and summed to a
@@ -1133,7 +1143,9 @@ if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines;
     minimum. The priority stays outside it and decides only how soon the case is taken. Where the priority is
     Priority 1 or 2 but the governing tier is lower than the guide (Priority 1 &rarr; High or Critical; Priority 2
     &rarr; Medium or High), the AI Governance Working Group records the reason in the assessment rationale
-    (AIG-ASS-02 Step 6) and may raise, but never lower, the tier.</p>
+    (AIG-ASS-02 Step 6) and may raise, but never lower, the tier. The same safeguard works the other way: where the
+    governing tier is High or Critical but the priority is Priority 3 or lower, the Working Group records the reason
+    and may raise, but never lower, the priority (Playbook &sect;3.9.5).</p>
 
   <!-- ===== 7 ===== -->
   <h2 id="limits"><span class="n">07</span>Limits and honest caveats</h2>
@@ -1303,6 +1315,7 @@ if(typeof module!=="undefined" && module.exports){ module.exports=TriageEngines;
     document.getElementById("govTier").textContent=gov.tier;
     document.getElementById("govDot").style.background=TIER_COLOUR[gov.tier];
     document.getElementById("govWhy").textContent="= highest of "+why.join(" and ")+"; priority ("+cur.priority.label+") sets urgency only.";
+    UI.updateDiverge(cur.priority, gov.tier);
     document.getElementById("govGates").textContent = actionCapable
       ? "Action-capable use: Gate 2 (technical design, agentic control checkpoints) and Gate 6 (go-live, grants the permitted autonomy level, recorded in AIG-DEC-03 and AIG-AGT-04) are mandatory at every agency tier, T0 included."
       : "Not action-capable: the risk-tier route applies with no agency minimum.";
