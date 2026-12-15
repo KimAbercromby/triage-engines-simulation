@@ -1,4 +1,4 @@
-// Run: node --test test/
+// Run: node --test
 // Checks the engine logic in index.html against fixtures generated from the AI Governance
 // suite v3.9.10 workbooks and documents (scripts/generate-fixtures.py; sources and cells are
 // named inside test/fixtures/suite-v3.9.10.json).
@@ -341,4 +341,15 @@ test("suite version line names the suite version 1.0 draft and no retired versio
 
 test("the page offers no downloads or exports (nothing to align to a workbook header)", () => {
   assert.doesNotMatch(html, /createObjectURL|download=|new Blob|navigator\.clipboard|\.csv|window\.print/);
+});
+
+test("Playbook §3.9.5 safeguard works both ways and is judged on the governing tier", () => {
+  for (const n of [3, 4, 5]) for (const t of ["High", "Critical"]) assert.equal(E.tierPriorityGap(n, t), true, `P${n} ${t}`);
+  for (const n of [1, 2]) for (const t of E.TIERS) assert.equal(E.tierPriorityGap(n, t), false);
+  for (const n of [3, 4, 5]) for (const t of ["Low", "Medium"]) assert.equal(E.tierPriorityGap(n, t), false);
+  assert.match(html, /UI\.updateDiverge\(cur\.priority, gov\.tier\)/, "note is fed the governing tier");
+  assert.match(html, /may raise, never lower, the priority \(Playbook \\u00a73\.9\.5\)/);
+  assert.match(html, /may raise, but never lower, the priority \(Playbook &sect;3\.9\.5\)/);
+  assert.doesNotMatch(html, /Adaptive Governance Priority Index/);
+  assert.equal((html.match(/AI Governance Priority Index/g) || []).length, 2);
 });
